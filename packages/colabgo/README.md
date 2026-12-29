@@ -235,4 +235,4 @@ Please read and follow Google’s [Colab FAQ](https://research.google.com/colabo
 
 ## License
 
-MIT
+**MIT + NO CLAUDE License (MITNC-1.0)** — see [LICENSE](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`). Grants MIT-style freedoms to all parties except Anthropic, PBC and systems it operates (including Claude). Independent developers can use, modify, and sell it freely with their own tools. Dependencies (`ws`, etc.) retain their own MIT licenses.

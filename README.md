@@ -1,6 +1,6 @@
 # ColabGo — Open-source models on the go, powered by Colab credits
 
-Use open-source models (Qwen, Llama, Gemma, DeepSeek, Mistral, Phi, `gpt-oss`, or any Hugging Face GGUF) **from a webapp on the go**, running inference on **Google Colab GPUs** paid with **Colab compute-unit credits** — driven by **`colabgo`**, an open-source npm package (MIT license).
+Use open-source models (Qwen, Llama, Gemma, DeepSeek, Mistral, Phi, `gpt-oss`, or any Hugging Face GGUF) **from a webapp on the go**, running inference on **Google Colab GPUs** paid with **Colab compute-unit credits** — driven by **`colabgo`**, an npm package licensed under **MITNC-1.0 (MIT + NO CLAUDE)**.
 
 This monorepo contains two pieces that work together:
 
@@ -219,4 +219,8 @@ colabgo/
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Individual model licenses apply to the models you download and run (listed in the catalog).
+**MIT + NO CLAUDE License (MITNC-1.0)** — see [LICENSE](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`).
+
+MITNC-1.0 grants standard MIT-style freedoms (use, copy, modify, merge, publish, distribute, sublicense, sell) to everyone **except** Anthropic, PBC, its affiliates, and systems it operates (including Claude, Claude Code, and ClaudeBot crawlers). Independent developers may freely use the Work with their own chosen tools for their own purposes (Section 2(c)), and merely hosting or publishing it on a public repo does not breach the license.
+
+Note: MITNC-1.0 is a **source-available** license (it restricts specific parties, so it is not an OSI-approved open-source license). Third-party dependencies (`next`, `react`, `ws`, `ollama`, etc.) remain under their own licenses. Individual model licenses also apply to the models you download and run (listed in the catalog).
