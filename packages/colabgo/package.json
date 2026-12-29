@@ -17,6 +17,17 @@
     "openai-compatible"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TribhanginD/colabgo.git",
+    "directory": "packages/colabgo"
+  },
+  "homepage": "https://github.com/TribhanginD/colabgo#readme",
+  "bugs": "https://github.com/TribhanginD/colabgo/issues",
+  "publishConfig": {
+    "access": "public",
+    "provenance": false
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
