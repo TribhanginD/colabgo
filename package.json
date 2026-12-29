@@ -1,0 +1,22 @@
+{
+  "name": "colabgo-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Run open-source models on the go using your Google Colab compute credits — open-source npm SDK + webapp.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w colabgo && npm run build -w @colabgo/web",
+    "test": "npm run test -w colabgo",
+    "typecheck": "npm run typecheck -w colabgo && npm run typecheck -w @colabgo/web",
+    "dev": "npm run dev -w @colabgo/web",
+    "start": "npm run start -w @colabgo/web"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

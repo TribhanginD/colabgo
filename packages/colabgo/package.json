@@ -1,0 +1,64 @@
+{
+  "name": "colabgo",
+  "version": "0.1.0",
+  "description": "Run open-source GGUF models on your Google Colab credits from Node.js. Pure TypeScript client for the official Colab API + Jupyter WebSockets + Ollama, with streaming chat and an OpenAI-compatible server.",
+  "keywords": [
+    "google-colab",
+    "colab",
+    "compute-units",
+    "inference",
+    "ollama",
+    "gguf",
+    "open-source-models",
+    "llm",
+    "llama",
+    "qwen",
+    "gemma",
+    "openai-compatible"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "colabgo": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts src/cli.ts --format esm,cjs --dts --clean --sourcemap --external ws",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.2"
+  }
+}
