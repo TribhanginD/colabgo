@@ -400,10 +400,6 @@ export class JupyterKernel {
   }
 
   async interrupt(): Promise<void> {
-    const exec = this.active;
-    if (exec && !exec.settled) {
-      this.finishError(exec, new ColabGoError('CANCELLED', 'Execution interrupted.'));
-    }
     await this.session.interruptKernel(this.id).catch(() => {});
   }
 

@@ -50,7 +50,7 @@ cp apps/web/.env.example apps/web/.env.local
 # Edit apps/web/.env.local and set a strong COLABGO_WEB_PASSCODE
 
 npm run dev
-# Open http://localhost:3000
+# Open http://localhost:5173
 ```
 
 For production on this machine:
@@ -182,8 +182,8 @@ npm publish --access public
 | `npm run build` | Build `colabgo` (tsup) then build Next.js webapp (`next build`). |
 | `npm test` | Run `colabgo` unit tests (`node:test` + `tsx`). |
 | `npm run typecheck` | Typecheck SDK and webapp with `tsc --noEmit`. |
-| `npm run dev` | Start Next.js dev server on port 3000. |
-| `npm start` | Start built Next.js server on port 3000. |
+| `npm run dev` | Start Next.js dev server on port 5173. |
+| `npm start` | Start built Next.js server on port 5173. |
 
 ## Repository layout
 

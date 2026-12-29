@@ -189,15 +189,27 @@ export class TunnelColabApi {
   }
 
   async unassign(endpoint: string): Promise<void> {
-    const pre = await this.req<{ token?: string }>(`/unassign/${encodeURIComponent(endpoint)}`, {
-      timeoutMs: 30_000,
-    });
+    let pre: { token?: string };
+    try {
+      pre = await this.req<{ token?: string }>(`/unassign/${encodeURIComponent(endpoint)}`, {
+        timeoutMs: 30_000,
+      });
+    } catch (err) {
+      // 404 means the assignment is already gone — unassign is idempotent.
+      if (err instanceof ColabGoError && err.status === 404) return;
+      throw err;
+    }
     if (!pre.token) return; // already unassigned
-    await this.req(`/unassign/${encodeURIComponent(endpoint)}`, {
-      method: 'POST',
-      xsrfToken: pre.token,
-      body: {},
-      timeoutMs: 30_000,
-    });
+    try {
+      await this.req(`/unassign/${encodeURIComponent(endpoint)}`, {
+        method: 'POST',
+        xsrfToken: pre.token,
+        body: {},
+        timeoutMs: 30_000,
+      });
+    } catch (err) {
+      if (err instanceof ColabGoError && err.status === 404) return;
+      throw err;
+    }
   }
 }

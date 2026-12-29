@@ -1,5 +1,5 @@
 import { isAuthenticatedRequest, unauthorizedResponse } from '../../../../lib/auth-gate';
-import { getManager, sseEncoder, sseResponse } from '../../../../lib/manager';
+import { getManager, invalidateAccountCache, sseEncoder, sseResponse } from '../../../../lib/manager';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,8 +40,10 @@ export async function POST(req: Request) {
             send({ type: 'progress', stage: e.stage, message: e.message, pull: e.pull });
           },
         });
+        invalidateAccountCache();
         send({ type: 'done', runtime: status });
       } catch (err) {
+        invalidateAccountCache();
         send({
           type: 'error',
           message: err instanceof Error ? err.message : String(err),

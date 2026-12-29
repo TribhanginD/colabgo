@@ -49,6 +49,10 @@ export interface ColabGoOptions {
   autoPull?: boolean;
   /** Path to JSON file tracking Colab VMs owned by this package so cleanup never touches foreign VMs. */
   statePath?: string;
+  /** Enable Ollama FlashAttention. Default false (avoids llama.cpp FA warmup hangs on T4 / Gemma SWA). */
+  flashAttention?: boolean;
+  /** Override Ollama LLM library (e.g. 'cuda_v12'). Default '' auto-prefers cuda_v12 when installed. */
+  ollamaLibrary?: string;
 }
 
 export interface StartOptions {
@@ -101,6 +105,7 @@ export class ColabGo {
     >
   >;
   private statePath: string;
+  private ollamaEnv: Record<string, string>;
 
   private state: RuntimeStatus['state'] = 'idle';
   private lastError?: string;
@@ -147,6 +152,14 @@ export class ColabGo {
       autoPull: options.autoPull ?? true,
     };
     this.statePath = options.statePath ?? defaultStatePath();
+    const fa =
+      options.flashAttention !== undefined
+        ? options.flashAttention ? '1' : '0'
+        : process.env.OLLAMA_FLASH_ATTENTION ?? '0';
+    this.ollamaEnv = {
+      OLLAMA_FLASH_ATTENTION: fa,
+      OLLAMA_LLM_LIBRARY: options.ollamaLibrary ?? process.env.OLLAMA_LLM_LIBRARY ?? '',
+    };
   }
 
   private emitProgress(e: ProgressEvent): void {
@@ -206,6 +219,17 @@ export class ColabGo {
             return e;
           }),
     ]);
+
+    // Colab's /tun/m/ccu-info assignmentsCount lags ~1 minute after unassignment.
+    // Prefer the live authoritative assignments list count when reachable.
+    if (ccu) {
+      try {
+        const live = await this.tunnelApi.listAssignments();
+        ccu.assignmentsCount = live.length;
+      } catch {
+        // keep ccu-info's reported count
+      }
+    }
 
     if (ccu && ccu.balance <= 0) {
       warnings.push(
@@ -291,22 +315,24 @@ export class ColabGo {
   }
 
   private async unassignRecord(rec: { backend: BackendKind; runtimeId: string; endpoint: string }): Promise<void> {
-    try {
-      if (rec.backend === 'public') {
-        await this.publicApi.deleteRuntime(rec.runtimeId);
-      } else {
-        await this.tunnelApi.unassign(rec.endpoint);
-      }
-    } catch (err) {
-      // Don't throw on cleanup failure unless runtime is still alive; try tunnel fallback.
+    if (rec.backend === 'public') {
       try {
-        if (rec.endpoint && rec.backend !== 'tunnel') await this.tunnelApi.unassign(rec.endpoint);
-      } catch {
-        throw err;
+        await this.publicApi.deleteRuntime(rec.runtimeId);
+      } catch (err) {
+        if (!(err instanceof ColabGoError && err.status === 404)) {
+          // Try tunnel fallback before giving up (public API may not be accessible for this client).
+          try {
+            await this.tunnelApi.unassign(rec.endpoint);
+          } catch {
+            throw err;
+          }
+        }
       }
-    } finally {
-      this.forgetOwned(`${rec.backend}:${rec.runtimeId}`);
+    } else {
+      await this.tunnelApi.unassign(rec.endpoint);
     }
+    // Only forget ownership after release succeeded (or confirmed 404/already gone).
+    this.forgetOwned(`${rec.backend}:${rec.runtimeId}`);
   }
 
   private pickAccelerator(requested: string, model: string | undefined, ccu?: ComputeUnitInfo): string {
@@ -559,6 +585,7 @@ export class ColabGo {
         },
         {
           kernelPoolSize: this.opts.kernelPoolSize,
+          ollamaEnv: this.ollamaEnv,
           onActivity: () => this.touch(),
           onModelsChanged: (installed, running) => {
             this.installedModels = installed;
@@ -888,25 +915,33 @@ export class ColabGo {
     const inst = this.instance;
     const rec = this.record;
     this.instance = null;
-    this.record = null;
+    if (inst) await inst.dispose().catch(() => {});
     try {
-      if (inst) await inst.dispose().catch(() => {});
       if (rec) {
-        // Hard safety gate: only ever unassign IDs recorded in our owned-runtimes file.
-        if (this.isOwnedBackendAndId(rec.backend, rec.runtimeId, rec.endpoint)) {
-          await this.unassignRecord(rec);
-        }
+        // rec comes exclusively from our own managed-runtimes ownership records.
+        await this.unassignRecord(rec);
       }
-    } finally {
-      this.installedModels = [];
-      this.runningModels = [];
-      this.gpu = undefined;
-      this.startedAt = undefined;
-      this.lastActiveAt = undefined;
-      this.activePull = undefined;
-      this.state = 'idle';
-      this.emitProgress({ stage: 'log', message: 'Colab runtime stopped and VM unassigned.' });
+    } catch (err) {
+      // Keep rec recorded in this.record so retry / stopAllOwned can still release it.
+      this.record = rec;
+      this.state = 'error';
+      this.lastError = `VM could not be confirmed released (it may still be running): ${toErrorMessage(err)}`;
+      throw new ColabGoError('API_ERROR', this.lastError, {
+        hint: `Run \`npx colabgo stop\` or retry Stop. Runtime ID: ${rec?.runtimeId ?? 'unknown'}`,
+        cause: err,
+      });
     }
+
+    this.record = null;
+    this.installedModels = [];
+    this.runningModels = [];
+    this.gpu = undefined;
+    this.startedAt = undefined;
+    this.lastActiveAt = undefined;
+    this.activePull = undefined;
+    this.lastError = undefined;
+    this.state = 'idle';
+    this.emitProgress({ stage: 'log', message: 'Colab runtime stopped and VM unassigned.' });
   }
 
   /** Stop any Colab VMs recorded as owned by colabgo (useful after a crash or from the CLI). */

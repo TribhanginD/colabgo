@@ -51,6 +51,7 @@ function modelMatches(installedName: string, requested: string): boolean {
 export interface RuntimeInstanceOptions {
   kernelPoolSize?: number;
   port?: number;
+  ollamaEnv?: Record<string, string>;
   onActivity?: () => void;
   onModelsChanged?: (installed: string[], running: RunningModelInfo[]) => void;
 }
@@ -92,7 +93,7 @@ export class RuntimeInstance {
   }
 
   private async injectBootstrap(kernel: JupyterKernel): Promise<void> {
-    const res = await kernel.execute(buildBootstrapCode(this.port), {
+    const res = await kernel.execute(buildBootstrapCode(this.port, this.opts.ollamaEnv ?? {}), {
       idleTimeoutMs: 90_000,
       timeoutMs: 120_000,
     });
@@ -375,6 +376,7 @@ export class RuntimeInstance {
             ...(opts.stop?.length ? { stop: opts.stop } : {}),
           },
           ...(opts.keepAlive !== undefined ? { keep_alive: opts.keepAlive } : {}),
+          ...(opts.think !== undefined ? { think: opts.think } : {}),
           _http_timeout: 600,
         };
 
@@ -475,6 +477,7 @@ export class RuntimeInstance {
             ? Number(finalData.total_duration) / 1e6
             : Date.now() - started,
           loadDurationMs: finalData?.load_duration ? Number(finalData.load_duration) / 1e6 : undefined,
+          doneReason: finalData?.done_reason ? String(finalData.done_reason) : undefined,
         };
         queue.push({ type: 'done', result });
         queue.close();

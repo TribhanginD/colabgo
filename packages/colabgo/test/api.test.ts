@@ -103,6 +103,23 @@ test('PublicColabApi createRuntime polls :wait LRO and handles insufficient cred
   );
 });
 
+test('TunnelColabApi unassign performs 2-step XSRF and treats 404 as already released', async () => {
+  const calls: Array<{ method: string; xsrf?: string }> = [];
+  const fakeFetch = (async (input: any, init: any) => {
+    const method = init?.method ?? 'GET';
+    calls.push({ method, xsrf: init?.headers?.['X-Goog-Colab-Token'] });
+    if (String(input).includes('gone-vm')) return new Response('not found', { status: 404 });
+    if (method === 'GET') return new Response('{"token":"u-xsrf"}');
+    return new Response('{}');
+  }) as unknown as typeof fetch;
+  const api = new TunnelColabApi({ getToken: async () => 'tok', fetchImpl: fakeFetch });
+  await api.unassign('live-vm');
+  assert.deepEqual(calls.map(c => c.method), ['GET', 'POST']);
+  assert.equal(calls[1]!.xsrf, 'u-xsrf');
+  // 404 must not throw
+  await api.unassign('gone-vm');
+});
+
 test('PublicColabApi deleteRuntime uses runtimes/{id} with allowMissing=true', async () => {
   let calledUrl = '';
   const fakeFetch = (async (input: any) => {

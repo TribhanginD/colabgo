@@ -40,6 +40,7 @@ interface ChatItem {
   error?: string;
   hint?: string;
   stats?: { tps?: number; tokens?: number; ms?: number };
+  doneReason?: string;
 }
 
 interface StatusPayload {
@@ -92,7 +93,8 @@ export default function ChatApp() {
   const [warnDismissed, setWarnDismissed] = useState(false);
 
   const [temperature, setTemperature] = useState(0.7);
-  const [maxTokens, setMaxTokens] = useState(1024);
+  const [maxTokens, setMaxTokens] = useState(2048);
+  const [thinkMode, setThinkMode] = useState<'auto' | 'off' | 'low' | 'on'>('auto');
   const [systemPrompt, setSystemPrompt] = useState('');
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -250,14 +252,22 @@ export default function ChatApp() {
 
   const handleStopRuntime = async () => {
     if (streaming) stopGeneration();
+    setErrorBanner(null);
     try {
       setRuntime((r) => (r ? { ...r, state: 'stopping' } : r));
       const res = await fetch('/api/runtime/stop', { method: 'POST' });
       const data = await res.json();
       if (data.runtime) setRuntime(data.runtime);
+      if (!res.ok || data.ok === false) {
+        setErrorBanner({
+          message: data.error || 'Could not confirm VM release — it may still be running.',
+          hint: data.hint || 'Try Stop again, or run `npx colabgo stop` in a terminal.',
+        });
+      }
       await refreshStatus();
     } catch (err) {
       setErrorBanner({ message: err instanceof Error ? err.message : String(err) });
+      await refreshStatus();
     }
   };
 
@@ -348,6 +358,14 @@ export default function ChatApp() {
           messages: wireMessages,
           temperature,
           maxTokens,
+          think:
+            thinkMode === 'off'
+              ? false
+              : thinkMode === 'on'
+                ? true
+                : thinkMode === 'low'
+                  ? 'low'
+                  : undefined,
           requestId,
         }),
         signal: controller.signal,
@@ -380,7 +398,7 @@ export default function ChatApp() {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, stats: { tps, tokens: r.evalCount, ms: r.totalDurationMs } }
+                ? { ...m, stats: { tps, tokens: r.evalCount, ms: r.totalDurationMs }, doneReason: r.doneReason }
                 : m,
             ),
           );
@@ -478,7 +496,7 @@ export default function ChatApp() {
           </div>
           <div className="brand-sub">Open-source models on the go</div>
         </div>
-        <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setDrawerOpen(false)} aria-label="Close sidebar">
+        <button className="btn btn-ghost btn-sm sidebar-close-btn" style={{ marginLeft: 'auto' }} onClick={() => setDrawerOpen(false)} aria-label="Close sidebar">
           <XIcon size={16} />
         </button>
       </div>
@@ -615,7 +633,7 @@ export default function ChatApp() {
           <span className="card-label"><ShieldIcon size={13} /> Credit guardrails</span>
         </div>
         <div className="sub-line" style={{ marginTop: 0, fontSize: 11.5 }}>
-          • Passcode gate {`->`} owner/invited access only
+          • Passcode-protected, owner/invited access
           <br />• Concurrency cap &amp; max-token limit per reply
           <br />• Auto-pull on chat with interruption support
           <br />• Single owner’s Colab account — check Google Colab’s Terms of Service before sharing with others.
@@ -818,6 +836,14 @@ export default function ChatApp() {
                           {m.hint && <div style={{ marginTop: 4 }}>{m.hint}</div>}
                         </div>
                       )}
+                      {m.doneReason === 'length' && (
+                        <div className="alert alert-warn" style={{ marginTop: 10, marginBottom: 0 }}>
+                          Reached max token limit ({m.stats?.tokens ?? maxTokens} tokens).
+                          {!m.content && m.thinking
+                            ? ' The model spent all tokens thinking — raise Max tokens or set Thinking to Off in settings, then click Retry.'
+                            : ''}
+                        </div>
+                      )}
                       <div className="msg-meta">
                         <button className="btn btn-ghost btn-sm" onClick={() => copyMessage(m.content)} disabled={!m.content} style={{ fontSize: 11 }}>
                           <CopyIcon size={12} /> Copy
@@ -867,6 +893,15 @@ export default function ChatApp() {
                     <input type="number" min={16} max={8192} value={maxTokens} onChange={(e) => setMaxTokens(Math.max(16, Number(e.target.value) || 1024))} />
                   </div>
                   <div>
+                    <label className="field-label" style={{ marginTop: 0 }}>Thinking (reasoning models)</label>
+                    <select className="select" style={{ padding: '5px 8px', fontSize: 12 }} value={thinkMode} onChange={(e) => setThinkMode(e.target.value as 'auto' | 'off' | 'low' | 'on')}>
+                      <option value="auto">Auto (model default)</option>
+                      <option value="low">Low (short reasoning)</option>
+                      <option value="off">Off</option>
+                      <option value="on">On</option>
+                    </select>
+                  </div>
+                  <div style={{ gridColumn: '1 / -1' }}>
                     <label className="field-label" style={{ marginTop: 0 }}>System prompt</label>
                     <input type="text" placeholder="Optional persona…" value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} />
                   </div>

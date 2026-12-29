@@ -68,6 +68,8 @@ export interface ChatOptions {
   maxTokens?: number;
   /** Pull the model automatically if it is not installed on the runtime. Default true on ColabGo. */
   autoPull?: boolean;
+  /** Control thinking/reasoning for supported models (e.g. Qwen3, DeepSeek). Omit for model default. */
+  think?: boolean | 'low' | 'medium' | 'high';
   stop?: string[];
   contextLength?: number;
   keepAlive?: string | number;
@@ -90,6 +92,7 @@ export interface ChatResult {
   evalDurationMs?: number;
   totalDurationMs?: number;
   loadDurationMs?: number;
+  doneReason?: string;
 }
 
 export type ChatStreamEvent =

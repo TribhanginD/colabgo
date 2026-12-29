@@ -7,18 +7,38 @@ export const BRIDGE_PORT = 11434;
  * newline-delimited, base64-encoded JSON frames over Jupyter's iopub `stream` channel.
  * No public tunnel or open port is exposed on the Colab runtime.
  */
-export function buildBootstrapCode(port = BRIDGE_PORT): string {
+export function buildBootstrapCode(
+  port = BRIDGE_PORT,
+  ollamaEnv: Record<string, string> = {},
+): string {
+  const envB64 = Buffer.from(JSON.stringify(ollamaEnv), 'utf8').toString('base64');
   return String.raw`
-import sys, os, re, json, time, base64, shutil, subprocess, urllib.request, urllib.error
+import sys, os, re, json, time, base64, shutil, subprocess, threading, contextlib, urllib.request, urllib.error
 
 _CG_ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+_CG_LOCK = threading.Lock()
+_CG_EXTRA_ENV = json.loads(base64.b64decode("${envB64}").decode("utf-8"))
 
 _CG_BASE = "http://127.0.0.1:${port}"
 
 def _cg_emit(obj):
     data = base64.b64encode(json.dumps(obj).encode("utf-8")).decode("ascii")
-    sys.stdout.write("\x1eCG" + data + "\n")
-    sys.stdout.flush()
+    with _CG_LOCK:
+        sys.stdout.write("\x1eCG" + data + "\n")
+        sys.stdout.flush()
+
+@contextlib.contextmanager
+def _cg_heartbeat(msg, interval=10.0):
+    stop = threading.Event()
+    def _run():
+        while not stop.wait(interval):
+            _cg_emit({"t": "log", "message": msg})
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    try:
+        yield
+    finally:
+        stop.set()
 
 def _cg_req(path, payload=None, method=None, timeout=600):
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -50,16 +70,17 @@ def _cg_chat(payload_b64):
         p = json.loads(base64.b64decode(payload_b64).decode("utf-8"))
         timeout = p.pop("_http_timeout", 600)
         p["stream"] = True
-        with _cg_req("/api/chat", payload=p, timeout=timeout) as r:
-            for raw in r:
-                line = raw.strip()
-                if not line:
-                    continue
-                try:
-                    obj = json.loads(line.decode("utf-8"))
-                    _cg_emit({"t": "chunk", "d": obj})
-                except Exception:
-                    pass
+        with _cg_heartbeat("Model loading or waiting for next token…", 10.0):
+            with _cg_req("/api/chat", payload=p, timeout=timeout) as r:
+                for raw in r:
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line.decode("utf-8"))
+                        _cg_emit({"t": "chunk", "d": obj})
+                    except Exception:
+                        pass
         _cg_emit({"t": "end"})
     except KeyboardInterrupt:
         _cg_emit({"t": "cancelled"})
@@ -180,6 +201,14 @@ def _cg_ollama_ensure():
             env["OLLAMA_MODELS"] = "/content/.ollama/models"
             env["OLLAMA_KEEP_ALIVE"] = "15m"
             env["OLLAMA_NUM_PARALLEL"] = "2"
+            # Default FlashAttention off: avoids llama.cpp FA warmup hangs on T4 / SWA models.
+            # Prefer cuda_v12 when present (mature on Turing T4 and avoids cuda_v13 regressions).
+            env["OLLAMA_FLASH_ATTENTION"] = str(_CG_EXTRA_ENV.get("OLLAMA_FLASH_ATTENTION", "0"))
+            lib_choice = _CG_EXTRA_ENV.get("OLLAMA_LLM_LIBRARY", "")
+            if not lib_choice and os.path.isdir("/usr/local/lib/ollama/cuda_v12"):
+                lib_choice = "cuda_v12"
+            if lib_choice:
+                env["OLLAMA_LLM_LIBRARY"] = lib_choice
             logf = open("/tmp/ollama-serve.log", "a")
             subprocess.Popen([ollama_bin, "serve"], env=env, stdout=logf, stderr=subprocess.STDOUT, start_new_session=True)
             start = time.time()

@@ -34,6 +34,10 @@ export function activeChats(): Map<string, AbortController> {
   return globalThis.__colabgoActiveChats;
 }
 
+export function invalidateAccountCache(): void {
+  globalThis.__colabgoAccountCache = { data: globalThis.__colabgoAccountCache?.data ?? null, at: 0 };
+}
+
 export async function getCachedAccountInfo(): Promise<{ data: AccountInfo | null; error?: string }> {
   const cache = globalThis.__colabgoAccountCache;
   if (cache && Date.now() - cache.at < 20_000) {

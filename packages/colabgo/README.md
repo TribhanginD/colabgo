@@ -152,6 +152,8 @@ Endpoints: `GET /v1/models` and `POST /v1/chat/completions` (streaming SSE + non
 | `kernelPoolSize` | `4` | Number of Jupyter kernels to pre-warm on the VM. |
 | `requirePositiveBalance` | `false` | Refuse to start runtimes when paid compute-unit balance is `<= 0`. |
 | `autoPull` | `true` | During `chat`/`chatStream`, pull a model automatically if missing on the VM. |
+| `flashAttention` | `false` | Set `OLLAMA_FLASH_ATTENTION=1`. Off by default because FlashAttention warmup hangs on some T4 / sliding-window-attention builds. |
+| `ollamaLibrary` | `''` (auto) | Override `OLLAMA_LLM_LIBRARY` (e.g. `'cuda_v12'`). By default colabgo prefers `cuda_v12` when Ollama ships it for better T4 Turing compatibility. |
 | `auth` / `authOptions` | default `ColabAuth` | Custom `ColabAuth` instance or constructor options. |
 | `statePath` | `~/.config/colabgo/managed-runtimes.json` | Ownership tracking file. |
 
@@ -161,6 +163,10 @@ Methods:
 - `chat(opts: ChatOptions): Promise<ChatResult>` — non-streaming completion (`onToken` also supported).
 - `chatStream(opts: ChatOptions): AsyncGenerator<ChatStreamEvent>` — async iterable of `start`, `status` (including pull progress), `token` (`content` + `thinking` for reasoning models like Qwen3/DeepSeek), and `done` events. `break`ing out or aborting `signal` cancels generation.
 - `pullModel(model, { onProgress?, signal? })` — pull any Ollama tag or `hf.co/...` GGUF model with progress callbacks.
+
+`ChatOptions` supports `temperature`, `topP`, `maxTokens` (mapped to Ollama `num_predict`), `contextLength` (`num_ctx`), `stop`, `keepAlive`, `signal`, `onToken`, `autoPull`, and `think` (`true` | `false` | `'low'` | `'medium'` | `'high'`, passed through to Ollama for reasoning models like Qwen3, DeepSeek R1, and `gpt-oss`). `ChatResult` includes `content`, `thinking`, `evalCount`, `evalDurationMs`, `promptEvalCount`, and `doneReason` (`'stop'` or `'length'`).
+
+> **T4 / Colab image notes:** colabgo automatically installs `zstd` via `apt-get` on fresh Colab VMs if missing (Ollama's installer requires it), prefers Ollama's `cuda_v12` backend over `cuda_v13` when available, and disables FlashAttention by default. All three defaults can be adjusted. Ollama is installed on each fresh VM (models in `/content/.ollama/models` are cached for that VM's lifetime); a cold start with a ~1 GB model takes ~60s end-to-end, and subsequent replies take ~1–3s.
 - `listModels()` — catalog + installed and running models on the VM.
 - `status()` / `refreshStatus()` — current runtime state, GPU/VRAM info, remaining idle/lifetime timers.
 - `getAccountInfo()` — authenticated email, Colab tier (when available), compute-unit balance & burn rate, eligible/ineligible GPUs, and warnings.

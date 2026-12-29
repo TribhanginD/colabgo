@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { assertValidModelRef } from 'colabgo';
 import { isAuthenticatedRequest, unauthorizedResponse } from '../../../lib/auth-gate';
-import { activeChats, getManager, sseEncoder, sseResponse } from '../../../lib/manager';
+import { activeChats, getManager, invalidateAccountCache, sseEncoder, sseResponse } from '../../../lib/manager';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     temperature?: number;
     topP?: number;
     maxTokens?: number;
+    think?: boolean | 'low' | 'medium' | 'high';
     requestId?: string;
   };
 
@@ -64,6 +65,11 @@ export async function POST(req: Request) {
   if (req.signal.aborted) controller.abort();
   req.signal.addEventListener('abort', () => controller.abort(), { once: true });
 
+  const think =
+    body.think === true || body.think === false || body.think === 'low' || body.think === 'medium' || body.think === 'high'
+      ? body.think
+      : undefined;
+
   const manager = getManager();
   const s = sseEncoder();
 
@@ -91,6 +97,7 @@ export async function POST(req: Request) {
           temperature,
           topP,
           maxTokens,
+          think,
           signal: controller.signal,
         })) {
           if (controller.signal.aborted) break;
@@ -118,6 +125,7 @@ export async function POST(req: Request) {
         }
       } finally {
         activeChats().delete(requestId);
+        invalidateAccountCache();
         closed = true;
         try {
           streamController.close();
