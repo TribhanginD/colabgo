@@ -10,6 +10,7 @@ This monorepo contains two pieces that work together:
 | **`@colabgo/web`** | [`apps/web`](apps/web) | Next.js webapp ("models on the go") that uses `colabgo` on the server to start/stop Colab VMs, pick GPU specs, pull models with live progress bars, and stream chat tokens. |
 
 Full SDK and CLI documentation: **[packages/colabgo/README.md](packages/colabgo/README.md)**.
+Comparisons vs local LM Studio, hosted APIs, and other Colab npm packages: **[COMPARISON.md](COMPARISON.md)**.
 
 ---
 
