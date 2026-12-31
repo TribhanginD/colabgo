@@ -107,7 +107,20 @@ export class ColabAuth {
 
     const envAccess = process.env.COLABGO_ACCESS_TOKEN;
     const envRefresh = process.env.COLABGO_REFRESH_TOKEN;
-    this.memory = opts.accessToken || opts.refreshToken
+    const envCredsJson = process.env.COLABGO_CREDENTIALS_JSON;
+    let fromJson: StoredCredentials | null = null;
+    if (envCredsJson) {
+      try {
+        fromJson = normalizeStoredCredentials(JSON.parse(envCredsJson));
+        if (fromJson?.clientId) this.clientId = fromJson.clientId;
+        if (fromJson?.clientSecret) this.clientSecret = fromJson.clientSecret;
+      } catch {
+        // ignore malformed COLABGO_CREDENTIALS_JSON
+      }
+    }
+    this.memory = fromJson
+      ? fromJson
+      : opts.accessToken || opts.refreshToken
       ? {
           accessToken: opts.accessToken ?? '',
           refreshToken: opts.refreshToken,

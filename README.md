@@ -176,6 +176,34 @@ npm publish --access public
 
 ---
 
+## Deploy to Render Free (24/7 cloud hosting)
+
+This webapp uses **persistent WebSockets** to Colab Jupyter kernels and in-memory idle timers, so deploy it to a **persistent Node web service** — **not** Vercel serverless functions (stateless lambdas drop WebSocket state and stop idle timers after each request, which can leave VMs running and spending credits).
+
+The included [`render.yaml`](render.yaml) Blueprint deploys to **Render Free**:
+- **No credit card required** on Render's free tier, so it never bills you.
+- **Colab VM idle timeout is 5 minutes** (and hard lifetime cap 45 minutes) — Colab VMs unassign well before Render's free-tier host sleeps after 15 minutes of no inbound traffic.
+- `/api/health` is a lightweight unauthenticated health check that never touches Colab.
+- Your Google OAuth refresh token is stored in Render's **encrypted environment variables** (`COLABGO_CREDENTIALS_JSON`), never in git or a disk file.
+
+### One-click Blueprint deploy
+
+1. Push this repo to your GitHub (already hosted at `https://github.com/TribhanginD/colabgo`).
+2. Open **`https://render.com/deploy?repo=https://github.com/TribhanginD/colabgo`** and sign in with GitHub (create a free Render account — no card needed).
+3. Grant Render access to the `colabgo` repository (you can choose "Only select repositories").
+4. On the Blueprint settings page (`colabgo-web`, plan **Free**), fill the two secret fields:
+   - **`COLABGO_CREDENTIALS_JSON`**: paste the compact JSON contents of your local `~/.config/colabgo/credentials.json` (contains `accessToken`, `refreshToken`, `expiresAt`, `clientId`, `clientSecret`). Create it with:
+     ```bash
+     python3 -c 'import json,os; p=os.path.expanduser("~/.config/colabgo/credentials.json"); print(json.dumps(json.load(open(p))))'
+     ```
+   - **`COLABGO_WEB_PASSCODE`**: choose a strong passcode for unlocking the hosted webapp.
+5. Click **Deploy Blueprint**. After ~3–5 minutes you'll get a public URL like `https://colabgo-web-xxxx.onrender.com` that you can open from your phone or anywhere.
+
+**Notes on Render Free:**
+- Render spins the host down after 15 minutes with no visitors; the next visit wakes it in ~30–60 seconds. Colab VMs already auto-unassigned after 5 idle minutes, so sleeping never strands a running VM.
+- Render's container disk is ephemeral: if the host restarts, in-memory WebSockets close cleanly. Use **Stop & release** or the 5-minute idle timer before leaving your Mac/browser closed for long periods.
+- To run locally on a custom port (including Render's `PORT`), `npm run start` / `npm run dev` use `PORT` env var and default to `5173` when unset.
+
 ## Monorepo scripts
 
 | Command | Description |

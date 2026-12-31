@@ -1,0 +1,42 @@
+# Render Blueprint — deploy ColabGo webapp to Render Free (no credit card required).
+# Render persistent web service keeps Jupyter WebSockets and idle VM auto-stop timers alive.
+services:
+  - type: web
+    name: colabgo-web
+    runtime: node
+    plan: free
+    branch: main
+    rootDir: .
+    buildCommand: npm ci --no-audit --no-fund && npm run build -w colabgo && npm run build -w @colabgo/web
+    startCommand: npm run start -w @colabgo/web
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      # Set by you during deploy (marked sync: false so secrets are never stored in git).
+      - key: COLABGO_WEB_PASSCODE
+        sync: false
+      - key: COLABGO_CREDENTIALS_JSON
+        sync: false
+      # ColabGo runtime settings — tuned for Render free-tier sleep behavior:
+      # Colab VM auto-unassigns after 5 idle minutes (well before Render's 15m host sleep).
+      - key: COLABGO_API_MODE
+        value: tunnel
+      - key: COLABGO_ACCELERATOR
+        value: auto
+      - key: COLABGO_IDLE_TIMEOUT_MIN
+        value: "5"
+      - key: COLABGO_MAX_RUNTIME_MIN
+        value: "45"
+      - key: COLABGO_MAX_CONCURRENT
+        value: "2"
+      - key: COLABGO_MAX_TOKENS
+        value: "2048"
+      - key: COLABGO_REQUIRE_POSITIVE_BALANCE
+        value: "false"
+      - key: COLABGO_CREDENTIALS_PATH
+        value: /tmp/colabgo-credentials.json
+      - key: COLABGO_STATE_PATH
+        value: /tmp/colabgo-managed-runtimes.json

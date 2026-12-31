@@ -62,6 +62,25 @@ test('getAccessToken refreshes expired tokens once across concurrent calls and p
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('COLABGO_CREDENTIALS_JSON env var supplies credentials without touching disk', async () => {
+  const prev = process.env.COLABGO_CREDENTIALS_JSON;
+  process.env.COLABGO_CREDENTIALS_JSON = JSON.stringify({
+    accessToken: 'env-json-token',
+    refreshToken: 'env-json-refresh',
+    expiresAt: Date.now() + 3600_000,
+    clientId: 'custom-client',
+  });
+  try {
+    const auth = new ColabAuth({ persist: false });
+    const token = await auth.getAccessToken();
+    assert.equal(token, 'env-json-token');
+    assert.equal(auth.clientConfig.clientId, 'custom-client');
+  } finally {
+    if (prev === undefined) delete process.env.COLABGO_CREDENTIALS_JSON;
+    else process.env.COLABGO_CREDENTIALS_JSON = prev;
+  }
+});
+
 test('getAccessToken throws AUTH_REQUIRED when no credentials exist', async () => {
   const auth = new ColabAuth({
     persist: false,
